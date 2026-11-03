@@ -27,7 +27,7 @@ let get_frame_content_size =
   let content_size_error = Unsigned.ULLong.(sub zero (of_int 2)) in
   fun ptr length ->
     (* This is the magic number ZSTD_FRAMEHEADERSIZE_MAX *)
-    let length = Int.max length 18 |> Unsigned.Size_t.of_int in
+    let length = Int.min length 18 |> Unsigned.Size_t.of_int in
     let ull = Raw.getFrameContentSize ptr length in
     if Unsigned.ULLong.compare ull content_size_unknown = 0
     then raise Content_size_unknown
@@ -71,7 +71,7 @@ module Compression_context : sig
 
   val create : unit -> t
   val free : t -> unit
-  val with_exn : t -> local_ (Raw.Context.Compression.t Ctypes.ptr -> 'a) -> 'a
+  val with_exn : t -> (Raw.Context.Compression.t Ctypes.ptr -> 'a) @ local -> 'a
 end = struct
   type t =
     { ptr : Raw.Context.Compression.t Ctypes.ptr
@@ -105,7 +105,7 @@ module Decompression_context : sig
 
   val create : unit -> t
   val free : t -> unit
-  val with_exn : t -> local_ (Raw.Context.Decompression.t Ctypes.ptr -> 'a) -> 'a
+  val with_exn : t -> (Raw.Context.Decompression.t Ctypes.ptr -> 'a) @ local -> 'a
 end = struct
   type t =
     { ptr : Raw.Context.Decompression.t Ctypes.ptr
@@ -180,9 +180,11 @@ module Output = struct
     | Allocate_string { size_limit } ->
       (Option.value_map [@mode local]) size_limit ~default:true ~f:(fun size_limit ->
         size <= size_limit)
+      [@nontail]
     | Allocate_bigstring { size_limit } ->
       (Option.value_map [@mode local]) size_limit ~default:true ~f:(fun size_limit ->
         size <= size_limit)
+      [@nontail]
     | In_buffer { len; _ } -> size <= len
     | In_iobuf { iobuf } -> size <= Iobuf.length iobuf
   ;;

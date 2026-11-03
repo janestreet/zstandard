@@ -10,7 +10,7 @@
  (c_library_flags :standard -lzstd)
  (libraries core core_kernel.iobuf zstd_bindings ctypes.stubs ctypes integers)
  (preprocess
-  (pps ppx_jane)))
+  (pps ppx_jane -compare-require-explicit-locality)))
 
 (rule
  (targets zstd_generated.ml zstd_stubs.c)

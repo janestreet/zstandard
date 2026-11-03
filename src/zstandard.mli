@@ -115,7 +115,7 @@ end
 (** Returns the decompressed size of a message. Since decompressed size is an optional
     field of compressed message, it might raise [Content_size_unknown],
     [Content_size_error] or [Error]. *)
-val decompressed_size : local_ Input.t -> Int64.t
+val decompressed_size : Input.t @ local -> Int64.t
 
 module Compression_context : sig
   type t
@@ -141,12 +141,12 @@ module Simple : sig
   (** Compresses [input] as a single frame. Raises an [Error] in case of failure. *)
   val compress
     :  compression_level:int
-    -> input:local_ Input.t
-    -> output:local_ 'a Output.t
+    -> input:Input.t @ local
+    -> output:'a Output.t @ local
     -> 'a
 
   (** [input] should contain an exact number of frames. Raises [Error] in case of failure. *)
-  val decompress : input:local_ Input.t -> output:local_ 'a Output.t -> 'a
+  val decompress : input:Input.t @ local -> output:'a Output.t @ local -> 'a
 end
 
 module With_explicit_context : sig
@@ -159,15 +159,15 @@ module With_explicit_context : sig
   val compress
     :  Compression_context.t
     -> compression_level:int
-    -> input:local_ Input.t
-    -> output:local_ 'a Output.t
+    -> input:Input.t @ local
+    -> output:'a Output.t @ local
     -> 'a
 
   (** [input] should contain an exact number of frames. Raises [Error] in case of failure. *)
   val decompress
     :  Decompression_context.t
-    -> input:local_ Input.t
-    -> output:local_ 'a Output.t
+    -> input:Input.t @ local
+    -> output:'a Output.t @ local
     -> 'a
 end
 
@@ -251,15 +251,15 @@ module Simple_dictionary : sig
     :  Compression_context.t
     -> compression_level:int
     -> dictionary:Input.t
-    -> input:local_ Input.t
-    -> output:local_ 'a Output.t
+    -> input:Input.t @ local
+    -> output:'a Output.t @ local
     -> 'a
 
   val decompress
     :  Decompression_context.t
     -> dictionary:Input.t
-    -> input:local_ Input.t
-    -> output:local_ 'a Output.t
+    -> input:Input.t @ local
+    -> output:'a Output.t @ local
     -> 'a
 end
 
@@ -276,8 +276,8 @@ module Bulk_processing_dictionary : sig
     val compress
       :  t
       -> context:Compression_context.t
-      -> input:local_ Input.t
-      -> output:local_ 'a Output.t
+      -> input:Input.t @ local
+      -> output:'a Output.t @ local
       -> 'a
   end
 
@@ -293,8 +293,8 @@ module Bulk_processing_dictionary : sig
     val decompress
       :  t
       -> context:Decompression_context.t
-      -> input:local_ Input.t
-      -> output:local_ 'a Output.t
+      -> input:Input.t @ local
+      -> output:'a Output.t @ local
       -> 'a
   end
 end
