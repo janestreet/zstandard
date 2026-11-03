@@ -27,7 +27,7 @@ let get_frame_content_size =
   let content_size_error = Unsigned.ULLong.(sub zero (of_int 2)) in
   fun ptr length ->
     (* This is the magic number ZSTD_FRAMEHEADERSIZE_MAX *)
-    let length = Int.max length 18 |> Unsigned.Size_t.of_int in
+    let length = Int.min length 18 |> Unsigned.Size_t.of_int in
     let ull = Raw.getFrameContentSize ptr length in
     if Unsigned.ULLong.compare ull content_size_unknown = 0
     then raise Content_size_unknown
@@ -156,33 +156,27 @@ module Output = struct
     | Allocate_string : { size_limit : int option } -> string t
     | Allocate_bigstring : { size_limit : int option } -> Bigstring.t t
 
-  [%%template
-  [@@@alloc.default a @ m = (heap @ global, stack @ local)]
-
   let in_buffer ?(pos = 0) ?len buffer =
     let len =
       match len with
       | Some len -> len
       | None -> Bigstring.length buffer - pos
     in
-    In_buffer { buffer; pos; len } [@exclave_if_stack a]
+    In_buffer { buffer; pos; len }
   ;;
 
-  let in_iobuf iobuf = In_iobuf { iobuf } [@exclave_if_stack a]
-  let allocate_string ~size_limit = Allocate_string { size_limit } [@exclave_if_stack a]
-
-  let allocate_bigstring ~size_limit =
-    Allocate_bigstring { size_limit } [@exclave_if_stack a]
-  ;;]
+  let in_iobuf iobuf = In_iobuf { iobuf }
+  let allocate_string ~size_limit = Allocate_string { size_limit }
+  let allocate_bigstring ~size_limit = Allocate_bigstring { size_limit }
 
   let has_capacity (type a) (t : a t) size =
     match t with
     | Allocate_string { size_limit } ->
-      (Option.value_map [@mode local]) size_limit ~default:true ~f:(fun size_limit ->
-        size <= size_limit)
+      Option.value_map size_limit ~default:true ~f:(fun size_limit -> size <= size_limit)
+      [@nontail]
     | Allocate_bigstring { size_limit } ->
-      (Option.value_map [@mode local]) size_limit ~default:true ~f:(fun size_limit ->
-        size <= size_limit)
+      Option.value_map size_limit ~default:true ~f:(fun size_limit -> size <= size_limit)
+      [@nontail]
     | In_buffer { len; _ } -> size <= len
     | In_iobuf { iobuf } -> size <= Iobuf.length iobuf
   ;;
@@ -241,27 +235,13 @@ end
 module Input = struct
   type t = (read, Iobuf.no_seek, Iobuf.global) Iobuf.t
 
-  [%%template
-  [@@@alloc.default a @ m = (heap @ global, stack @ local)]
-
-  let from_bigstring ?pos ?len buf =
-    (Iobuf.of_bigstring [@alloc a]) ?pos ?len buf [@exclave_if_stack a]
-  ;;
-
-  let from_iobuf iobuf =
-    (Iobuf.read_only [@mode m]) ((Iobuf.no_seek [@mode m]) iobuf) [@exclave_if_stack a]
-  ;;
-
-  let from_bytes ?pos ?len s : t =
-    (from_bigstring [@alloc a]) (Bigstring.of_bytes ?pos ?len s) [@exclave_if_stack a]
-  ;;
+  let from_bigstring ?pos ?len buf = Iobuf.of_bigstring ?pos ?len buf
+  let from_iobuf iobuf = Iobuf.read_only (Iobuf.no_seek iobuf)
+  let from_bytes ?pos ?len s : t = from_bigstring (Bigstring.of_bytes ?pos ?len s)
 
   let from_string ?pos ?len s : t =
-    (from_bytes [@alloc a])
-      ?pos
-      ?len
-      (Bytes.unsafe_of_string_promise_no_mutation s) [@exclave_if_stack a]
-  ;;]
+    from_bytes ?pos ?len (Bytes.unsafe_of_string_promise_no_mutation s)
+  ;;
 
   let length = Iobuf.length
   let ptr t : _ ptr = Ctypes.to_voidp (ptr_to_start_of_iobuf_window t)
